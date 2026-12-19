@@ -70,8 +70,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("audit-verify", help="Verify hash-chain integrity of .dm/audit.jsonl")
 
     p_serve = sub.add_parser("serve", help="Start the 5-second interactive web demo")
-    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
-    p_serve.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
+    p_serve.add_argument("--host", default=None, help="Bind host (default: 127.0.0.1, or 0.0.0.0 when PORT is set)")
+    p_serve.add_argument("--port", type=int, default=None, help="Bind port (default: $PORT or 8765)")
 
     return parser
 
