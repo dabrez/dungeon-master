@@ -41,6 +41,7 @@ class CapabilityToken:
     status: str = TokenStatus.ACTIVE.value
     rotated_from: str | None = None
     revoked_reason: str | None = None
+    signature: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

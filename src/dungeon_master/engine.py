@@ -5,7 +5,9 @@ from __future__ import annotations
 import difflib
 import fnmatch
 import hashlib
+import hmac
 import json
+import os
 import secrets
 import time
 from pathlib import Path
@@ -38,6 +40,21 @@ def sha256_file(path: Path) -> str | None:
     if not path.exists() or not path.is_file():
         return None
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def sign_token(token: CapabilityToken, signing_key: str) -> str:
+    payload = {
+        "token_id": token.token_id,
+        "actor": token.actor,
+        "allowed_paths": token.allowed_paths,
+        "allowed_tools": token.allowed_tools,
+        "policy_version": token.policy_version,
+        "issued_at": token.issued_at,
+        "expires_at": token.expires_at,
+        "rotated_from": token.rotated_from,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hmac.new(signing_key.encode("utf-8"), canonical, hashlib.sha256).hexdigest()
 
 
 class StateStore:
@@ -182,9 +199,10 @@ class Beholder:
 class DungeonMaster:
     """Issues, revokes, and rotates scoped capability tokens and manages policy versions."""
 
-    def __init__(self, root: Path | str = ".") -> None:
+    def __init__(self, root: Path | str = ".", signing_key: str | None = None) -> None:
         self.store = StateStore(Path(root))
         self.beholder = Beholder(self.store)
+        self.signing_key = signing_key if signing_key is not None else os.environ.get("DM_SIGNING_KEY")
 
     def init(self) -> dict[str, Any]:
         return self.store.load()
@@ -217,6 +235,8 @@ class DungeonMaster:
             status=TokenStatus.ACTIVE.value,
             rotated_from=rotated_from,
         )
+        if self.signing_key:
+            token.signature = sign_token(token, self.signing_key)
         state["tokens"][token.token_id] = token.to_dict()
         self.store.save(state)
         self.store.audit.append(
@@ -296,6 +316,14 @@ class DungeonMaster:
         if raw_tok is None:
             raise CapabilityDeniedError(f"Unknown token: {token_id}")
         token = CapabilityToken.from_dict(raw_tok)
+        if self.signing_key:
+            expected = sign_token(token, self.signing_key)
+            if not token.signature or not hmac.compare_digest(token.signature, expected):
+                token.status = TokenStatus.REVOKED.value
+                token.revoked_reason = "Invalid token HMAC signature"
+                state["tokens"][token_id] = token.to_dict()
+                self.store.save(state)
+                raise CapabilityDeniedError("Invalid token HMAC signature")
         norm_path = self.beholder.normalize_path(path)
         ts = time.time() if now is None else now
         ok, reason = self.beholder.check_token(

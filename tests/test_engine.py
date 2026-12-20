@@ -232,5 +232,20 @@ class TestDungeonMaster(unittest.TestCase):
                 self.assertEqual(cli_main(["--root", tmp, "audit-verify"]), 0)
 
 
+    def test_hmac_signing_key_blocks_forged_tokens(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dm = DungeonMaster(Path(tmp), signing_key="super-secret-railway-key")
+            tok = dm.issue_token("rogue-1", ["docs/a.md"], ["write_file"])
+            self.assertIsNotNone(tok.signature)
+
+            # Tamper with token signature in state
+            state = dm.get_state()
+            state["tokens"][tok.token_id]["signature"] = "0" * 64
+            dm.store.save(state)
+
+            with self.assertRaises(CapabilityDeniedError):
+                dm.propose(tok.token_id, "docs/a.md", "write_file", "forged")
+
+
 if __name__ == "__main__":
     unittest.main()

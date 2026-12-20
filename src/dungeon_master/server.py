@@ -635,7 +635,7 @@ class DemoHandler(BaseHTTPRequestHandler):
             return self.base_root
         if not SESSION_ID_RE.match(raw_sid):
             raise ValueError("Invalid X-Session-Id header")
-        sessions_dir = Path(tempfile.gettempdir()) / "dm_sessions"
+        sessions_dir = Path(os.environ.get("DM_SESSION_DIR") or (Path(tempfile.gettempdir()) / "dm_sessions"))
         session_path = (sessions_dir / raw_sid).resolve()
         session_path.relative_to(sessions_dir.resolve())
         return session_path
