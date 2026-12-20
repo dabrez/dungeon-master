@@ -54,8 +54,14 @@ class TestDemoServer(unittest.TestCase):
         with self.opener.open(f"http://127.0.0.1:{self.port}/", timeout=5) as resp:
             html = resp.read().decode("utf-8")
             self.assertEqual(resp.status, 200)
-            self.assertIn("Dungeon Master", html)
-            self.assertIn("Propose", html)
+            self.assertIn("The Guild Hall", html)
+            self.assertIn("Agent 365", html)
+
+        with self.opener.open(f"http://127.0.0.1:{self.port}/blog", timeout=5) as resp:
+            blog = resp.read().decode("utf-8")
+            self.assertEqual(resp.status, 200)
+            self.assertIn("Microsoft", blog)
+            self.assertIn("Agent 365", blog)
 
     def test_session_isolation_and_full_loop(self) -> None:
         s1 = "sess_alpha_12345"

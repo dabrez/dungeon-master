@@ -1,5 +1,6 @@
 """Dungeon Master: rotating capability permissions and verification for AI agents."""
 
+from .agent365 import BLOCKED_HIGH_PRIVILEGE_SCOPES, Agent365Bridge, AgentBlueprint
 from .audit import AuditLog
 from .engine import (
     Beholder,
@@ -19,10 +20,13 @@ from .models import (
 )
 
 __all__ = [
+    "Agent365Bridge",
+    "AgentBlueprint",
     "ArtifactRecord",
     "ArtifactStatus",
     "AuditEvent",
     "AuditLog",
+    "BLOCKED_HIGH_PRIVILEGE_SCOPES",
     "Beholder",
     "CapabilityDeniedError",
     "CapabilityToken",

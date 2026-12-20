@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from .agent365 import Agent365Bridge
 from .engine import CapabilityDeniedError, DungeonMaster, Paladin, VerificationError
 from .server import serve
 
@@ -72,6 +73,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve = sub.add_parser("serve", help="Start the 5-second interactive web demo")
     p_serve.add_argument("--host", default=None, help="Bind host (default: 127.0.0.1, or 0.0.0.0 when PORT is set)")
     p_serve.add_argument("--port", type=int, default=None, help="Bind port (default: $PORT or 8765)")
+
+    p_a365_reg = sub.add_parser("a365-register", help="Register a Microsoft Agent 365 Blueprint")
+    p_a365_reg.add_argument("--name", required=True, help="Blueprint display name")
+    p_a365_reg.add_argument("--sponsor", required=True, help="Business Sponsor email/ID")
+    p_a365_reg.add_argument("--scopes", nargs="+", required=True, help="Allowed Graph/tool scopes")
+    p_a365_reg.add_argument("--paths", nargs="+", required=True, help="Allowed relative paths")
+    p_a365_reg.add_argument("--tools", nargs="+", required=True, help="Allowed tools")
+    p_a365_reg.add_argument("--env", default="Production", help="Environment security attribute")
+    p_a365_reg.add_argument("--sensitivity", default="Standard", help="DataSensitivity attribute (Standard/High)")
+    p_a365_reg.add_argument("--max-ttl", type=int, default=900, help="Max TTL seconds")
+
+    p_a365_spawn = sub.add_parser("a365-spawn", help="Spawn a scoped token from an Agent 365 Blueprint")
+    p_a365_spawn.add_argument("--blueprint", required=True, help="Blueprint ID")
+    p_a365_spawn.add_argument("--agent", required=True, help="Agent instance ID")
+    p_a365_spawn.add_argument("--scopes", nargs="+", required=True, help="Requested scopes")
+    p_a365_spawn.add_argument("--ttl", type=int, default=None, help="Requested TTL seconds")
 
     return parser
 
@@ -154,6 +171,31 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "serve":
             serve(Path(args.root), host=args.host, port=args.port)
+            return 0
+
+        if args.command == "a365-register":
+            bridge = Agent365Bridge(dm)
+            bp = bridge.register_blueprint(
+                name=args.name,
+                sponsor=args.sponsor,
+                allowed_scopes=args.scopes,
+                allowed_paths=args.paths,
+                allowed_tools=args.tools,
+                security_attributes={"Environment": args.env, "DataSensitivity": args.sensitivity},
+                max_ttl_seconds=args.max_ttl,
+            )
+            _print_json(bp.to_dict())
+            return 0
+
+        if args.command == "a365-spawn":
+            bridge = Agent365Bridge(dm)
+            tok = bridge.spawn_agent_token(
+                blueprint_id=args.blueprint,
+                agent_id=args.agent,
+                requested_scopes=args.scopes,
+                ttl_seconds=args.ttl,
+            )
+            _print_json(tok.to_dict())
             return 0
 
     except (CapabilityDeniedError, VerificationError, KeyError, ValueError) as exc:
